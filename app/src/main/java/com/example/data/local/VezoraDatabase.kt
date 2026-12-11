@@ -9,6 +9,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @Database(
     entities = [
@@ -60,6 +62,8 @@ abstract class VezoraDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: VezoraDatabase? = null
 
+        private val seedMutex = Mutex()
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("DROP TABLE IF EXISTS `purchase_entitlements`")
@@ -83,23 +87,25 @@ abstract class VezoraDatabase : RoomDatabase() {
         }
 
         suspend fun seedDefaultsIfNeeded(db: VezoraDatabase) {
-            if (db.userProfileDao().getProfileOnce() == null) {
-                db.userProfileDao().upsert(UserProfileEntity())
-            }
-            if (db.appSettingsDao().getSettingsOnce() == null) {
-                db.appSettingsDao().upsert(AppSettingsEntity())
-            }
-            if (db.categoryDao().getAllOnce().isEmpty()) {
-                db.categoryDao().insertAll(defaultCategories())
-            }
-            if (db.walletDao().getAllOnce().isEmpty()) {
-                db.walletDao().insertAll(defaultWallets())
-            }
-            if (db.savingsChallengeDao().getAllOnce().isEmpty()) {
-                db.savingsChallengeDao().insertAll(defaultChallenges())
-            }
-            if (db.achievementDao().getAllOnce().isEmpty()) {
-                db.achievementDao().insertAll(defaultAchievements())
+            seedMutex.withLock {
+                if (db.userProfileDao().getProfileOnce() == null) {
+                    db.userProfileDao().upsert(UserProfileEntity())
+                }
+                if (db.appSettingsDao().getSettingsOnce() == null) {
+                    db.appSettingsDao().upsert(AppSettingsEntity())
+                }
+                if (db.categoryDao().getAllOnce().isEmpty()) {
+                    db.categoryDao().insertAll(defaultCategories())
+                }
+                if (db.walletDao().getAllOnce().isEmpty()) {
+                    db.walletDao().insertAll(defaultWallets())
+                }
+                if (db.savingsChallengeDao().getAllOnce().isEmpty()) {
+                    db.savingsChallengeDao().insertAll(defaultChallenges())
+                }
+                if (db.achievementDao().getAllOnce().isEmpty()) {
+                    db.achievementDao().insertAll(defaultAchievements())
+                }
             }
         }
 

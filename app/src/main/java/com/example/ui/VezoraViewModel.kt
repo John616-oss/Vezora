@@ -23,6 +23,7 @@ import com.example.util.DateUtils
 import com.example.util.MoneyUtils
 import com.example.widget.VezoraWidget
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -159,8 +160,23 @@ class VezoraViewModel @JvmOverloads constructor(
     private val _isScanningReceipt = MutableStateFlow(false)
     val isScanningReceipt: StateFlow<Boolean> = _isScanningReceipt.asStateFlow()
 
+    private fun safeFirebaseAuthOrNull(): FirebaseAuth? = runCatching {
+        val app = getApplication<Application>()
+        val ready = if (FirebaseApp.getApps(app).isEmpty()) {
+            FirebaseApp.initializeApp(app) != null
+        } else {
+            true
+        }
+        if (ready) Firebase.auth else null
+    }.getOrNull()
+
     private val authUserFlow: Flow<FirebaseUser?> = callbackFlow {
-        val auth = Firebase.auth
+        val auth = safeFirebaseAuthOrNull()
+        if (auth == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
+        }
         trySend(auth.currentUser)
         val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
             trySend(firebaseAuth.currentUser)
@@ -172,7 +188,7 @@ class VezoraViewModel @JvmOverloads constructor(
     val currentCloudUser: StateFlow<FirebaseUser?> = authUserFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
-        initialValue = Firebase.auth.currentUser
+        initialValue = safeFirebaseAuthOrNull()?.currentUser
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -247,15 +263,17 @@ class VezoraViewModel @JvmOverloads constructor(
 
     init {
         viewModelScope.launch {
-            financeRepo.ensureSeeded()
-            val settings = db.appSettingsDao().getSettingsOnce()
-            if (!initialLockEvaluated && settings?.pinHash != null) {
-                _isLocked.value = true
-                initialLockEvaluated = true
+            runCatching {
+                financeRepo.ensureSeeded()
+                val settings = db.appSettingsDao().getSettingsOnce()
+                if (!initialLockEvaluated && settings?.pinHash != null) {
+                    _isLocked.value = true
+                    initialLockEvaluated = true
+                }
             }
         }
-        NotificationHelper.ensureChannels(application)
-        FinanceReminderWorker.schedule(application)
+        runCatching { NotificationHelper.ensureChannels(application) }
+        runCatching { FinanceReminderWorker.schedule(application) }
     }
 
     private fun buildUiState(

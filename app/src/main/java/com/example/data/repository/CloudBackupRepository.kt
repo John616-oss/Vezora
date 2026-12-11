@@ -10,6 +10,7 @@ import com.example.data.local.VezoraDatabase
 import com.example.util.CryptoBackupUtils
 import com.example.util.EncryptedEnvelope
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -48,8 +49,8 @@ fun handleFirestoreError(exception: Throwable, operationType: OperationType, pat
         ?: causes.firstOrNull { it !is CancellationException }
         ?: exception
 
-    val auth = Firebase.auth
-    val currentUser = auth.currentUser
+    val auth = runCatching { Firebase.auth }.getOrNull()
+    val currentUser = auth?.currentUser
 
     val providerInfoList = currentUser?.providerData?.map { provider ->
         JSONObject().apply {
@@ -95,32 +96,52 @@ data class CloudBackupRecord(
 )
 
 class CloudBackupRepository(
-    private val db: FirebaseFirestore,
+    private val appContext: Context,
     private val localDb: VezoraDatabase,
     private val backupRepository: BackupRepository,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val explicitDb: FirebaseFirestore? = null,
+    private val explicitAuth: FirebaseAuth? = null
 ) {
-    constructor(context: Context, localDb: VezoraDatabase, backupRepository: BackupRepository) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
-        localDb = localDb,
-        backupRepository = backupRepository
-    )
-
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
+    private fun ensureFirebaseAppReady(): Boolean = runCatching {
+        if (FirebaseApp.getApps(appContext).isEmpty()) {
+            FirebaseApp.initializeApp(appContext) != null
+        } else {
+            true
+        }
+    }.getOrDefault(false)
+
+    private fun getAuthOrNull(): FirebaseAuth? {
+        if (explicitAuth != null) return explicitAuth
+        if (!ensureFirebaseAppReady()) return null
+        return runCatching { Firebase.auth }.getOrNull()
+    }
+
+    private fun getDbOrNull(): FirebaseFirestore? {
+        if (explicitDb != null) return explicitDb
+        if (!ensureFirebaseAppReady()) return null
+        return runCatching {
+            val dbId = appContext.getString(R.string.firestore_database_id)
+            FirebaseFirestore.getInstance(dbId)
+        }.getOrNull()
+    }
+
     private fun requireUserId(): String {
+        val auth = getAuthOrNull()
+            ?: throw IllegalStateException("Cloud backup is unavailable because Firebase is not configured in this APK build.")
         return auth.currentUser?.uid
             ?: throw IllegalStateException("Please sign in with Google before accessing Cloud Backup.")
     }
 
     fun observeCloudBackups(userId: String): Flow<List<CloudBackupRecord>> = flow {
-        val currentUid = auth.currentUser?.uid
-        if (currentUid.isNullOrBlank() || currentUid != userId) {
+        val auth = getAuthOrNull()
+        val db = getDbOrNull()
+        val currentUid = auth?.currentUser?.uid
+        if (auth == null || db == null || currentUid.isNullOrBlank() || currentUid != userId) {
             emit(emptyList())
             return@flow
         }
@@ -152,9 +173,11 @@ class CloudBackupRepository(
     }
 
     suspend fun uploadEncryptedBackup(passphrase: String): Result<String> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/backups"
+        var docPath = "users/${getAuthOrNull()?.currentUser?.uid ?: "unauthenticated"}/backups"
         return try {
             val uid = requireUserId()
+            val db = getDbOrNull()
+                ?: throw IllegalStateException("Cloud backup is unavailable because Firebase is not configured in this APK build.")
             require(passphrase.length >= 4) { "Passphrase must be at least 4 characters." }
             val snapshot = backupRepository.buildSnapshot()
             val rawJson = json.encodeToString(snapshot)
@@ -221,9 +244,11 @@ class CloudBackupRepository(
     }
 
     suspend fun deleteCloudBackup(backupId: String): Result<Unit> {
-        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/backups/$backupId"
+        var docPath = "users/${getAuthOrNull()?.currentUser?.uid ?: "unauthenticated"}/backups/$backupId"
         return try {
             val uid = requireUserId()
+            val db = getDbOrNull()
+                ?: throw IllegalStateException("Cloud backup is unavailable because Firebase is not configured in this APK build.")
             require(backupId.isNotBlank()) { "Backup ID cannot be blank" }
             val docRef = db.collection("users").document(uid).collection("backups").document(backupId)
             docPath = docRef.path

@@ -86,8 +86,8 @@ object NotificationHelper {
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
-        } catch (_: SecurityException) {
-            // Permission revoked at OS level.
+        } catch (_: Exception) {
+            // Permission revoked or OS notification host rejected icon.
         }
     }
 }
