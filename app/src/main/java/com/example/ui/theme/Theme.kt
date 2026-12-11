@@ -90,6 +90,50 @@ private val LightLuxuryColorScheme = lightColorScheme(
     onError = Color.White
 )
 
+private val PinkBlossomColorScheme = lightColorScheme(
+    primary = PinkAccentPrimary,
+    onPrimary = Color.White,
+    primaryContainer = PinkAccentSoft,
+    onPrimaryContainer = TextPrimaryPink,
+    secondary = PinkAccentSecondary,
+    onSecondary = Color.White,
+    secondaryContainer = PinkSecondaryBg,
+    onSecondaryContainer = TextPrimaryPink,
+    tertiary = Color(0xFF1E9E6B),
+    onTertiary = Color.White,
+    background = PinkPrimaryBg,
+    onBackground = TextPrimaryPink,
+    surface = PinkSecondaryBg,
+    onSurface = TextPrimaryPink,
+    surfaceVariant = PinkCardBg,
+    onSurfaceVariant = TextSecondaryPink,
+    outline = PinkBorder,
+    error = Color(0xFFD94B64),
+    onError = Color.White
+)
+
+private val VelvetLavenderColorScheme = darkColorScheme(
+    primary = LavenderRoseGold,
+    onPrimary = LavenderPrimaryBg,
+    primaryContainer = LavenderSoft,
+    onPrimaryContainer = LavenderRoseGold,
+    secondary = LavenderLilac,
+    onSecondary = LavenderPrimaryBg,
+    secondaryContainer = LavenderElevatedBg,
+    onSecondaryContainer = TextPrimaryLavender,
+    tertiary = Color(0xFF4AD295),
+    onTertiary = LavenderPrimaryBg,
+    background = LavenderPrimaryBg,
+    onBackground = TextPrimaryLavender,
+    surface = LavenderSecondaryBg,
+    onSurface = TextPrimaryLavender,
+    surfaceVariant = LavenderCardBg,
+    onSurfaceVariant = TextSecondaryLavender,
+    outline = LavenderBorder,
+    error = Color(0xFFFF7B8E),
+    onError = LavenderPrimaryBg
+)
+
 private val VezoraShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(18.dp),
@@ -104,6 +148,8 @@ fun VezoraTheme(
     val colorScheme = when (themeMode) {
         ThemeModes.LIGHT -> LightLuxuryColorScheme
         ThemeModes.ROYAL_OBSIDIAN -> RoyalObsidianColorScheme
+        ThemeModes.PINK_BLOSSOM -> PinkBlossomColorScheme
+        ThemeModes.VELVET_LAVENDER -> VelvetLavenderColorScheme
         else -> DarkNavyColorScheme
     }
 
@@ -122,6 +168,24 @@ fun VezoraTheme(
             goldSecondary = GoldSecondary,
             cardElevated = Color(0xFF1D263F),
             borderSubtle = Color(0xFF28324B)
+        )
+        ThemeModes.PINK_BLOSSOM -> VezoraExtraColors(
+            income = Color(0xFF1E9E6B),
+            expense = Color(0xFFD94B64),
+            warning = Color(0xFFD97706),
+            goldPrimary = PinkAccentPrimary,
+            goldSecondary = PinkAccentSecondary,
+            cardElevated = PinkElevatedBg,
+            borderSubtle = PinkBorder
+        )
+        ThemeModes.VELVET_LAVENDER -> VezoraExtraColors(
+            income = Color(0xFF4AD295),
+            expense = Color(0xFFFF7B8E),
+            warning = Color(0xFFF6AD55),
+            goldPrimary = LavenderRoseGold,
+            goldSecondary = LavenderLilac,
+            cardElevated = LavenderElevatedBg,
+            borderSubtle = LavenderBorder
         )
         else -> VezoraExtraColors()
     }

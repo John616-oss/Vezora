@@ -108,4 +108,25 @@ class VezoraUnitTests {
         val goalReply = ai.generateOfflineAnalysis("Review my savings goal", snapshot)
         assertTrue(goalReply.contains("Emergency Fund"))
     }
+
+    @Test
+    fun `all five theme modes are distinct and preserved in settings serialization`() {
+        val modes = listOf(
+            ThemeModes.DARK_NAVY,
+            ThemeModes.LIGHT,
+            ThemeModes.ROYAL_OBSIDIAN,
+            ThemeModes.PINK_BLOSSOM,
+            ThemeModes.VELVET_LAVENDER
+        )
+        assertEquals(5, modes.toSet().size)
+
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val pinkSettings = AppSettingsEntity(themeMode = ThemeModes.PINK_BLOSSOM)
+        val decodedPink = json.decodeFromString<AppSettingsEntity>(json.encodeToString(pinkSettings))
+        assertEquals(ThemeModes.PINK_BLOSSOM, decodedPink.themeMode)
+
+        val lavenderSettings = AppSettingsEntity(themeMode = ThemeModes.VELVET_LAVENDER)
+        val decodedLavender = json.decodeFromString<AppSettingsEntity>(json.encodeToString(lavenderSettings))
+        assertEquals(ThemeModes.VELVET_LAVENDER, decodedLavender.themeMode)
+    }
 }

@@ -6,8 +6,11 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -38,7 +42,16 @@ import com.example.ui.VezoraUiState
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.VezoraCard
 import com.example.ui.strings.AppStrings
+import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.LavenderPrimaryBg
+import com.example.ui.theme.LavenderRoseGold
+import com.example.ui.theme.LightPrimaryBg
 import com.example.ui.theme.LocalVezoraColors
+import com.example.ui.theme.NavyPrimaryBg
+import com.example.ui.theme.ObsidianGold
+import com.example.ui.theme.ObsidianPrimaryBg
+import com.example.ui.theme.PinkAccentPrimary
+import com.example.ui.theme.PinkPrimaryBg
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
 import com.google.firebase.auth.FirebaseUser
@@ -337,10 +350,54 @@ fun SettingsScreen(
                 VezoraCard(modifier = Modifier.fillMaxWidth()) {
                     Text("Appearance & Language", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = state.settings.themeMode == ThemeModes.DARK_NAVY, onClick = { onSetTheme(ThemeModes.DARK_NAVY) }, label = { Text("Dark Navy") })
-                        FilterChip(selected = state.settings.themeMode == ThemeModes.LIGHT, onClick = { onSetTheme(ThemeModes.LIGHT) }, label = { Text("Light") })
-                        FilterChip(selected = state.settings.themeMode == ThemeModes.ROYAL_OBSIDIAN, onClick = { onSetTheme(ThemeModes.ROYAL_OBSIDIAN) }, label = { Text("Obsidian") })
+                    val themeOptions = remember {
+                        listOf(
+                            ThemeChipOption(ThemeModes.DARK_NAVY, "Dark Navy", NavyPrimaryBg, GoldPrimary, "theme_chip_dark_navy"),
+                            ThemeChipOption(ThemeModes.LIGHT, "Light", LightPrimaryBg, Color(0xFFB58C35), "theme_chip_light"),
+                            ThemeChipOption(ThemeModes.ROYAL_OBSIDIAN, "Obsidian", ObsidianPrimaryBg, ObsidianGold, "theme_chip_royal_obsidian"),
+                            ThemeChipOption(ThemeModes.PINK_BLOSSOM, "Pink Blossom", PinkPrimaryBg, PinkAccentPrimary, "theme_chip_pink_blossom"),
+                            ThemeChipOption(ThemeModes.VELVET_LAVENDER, "Velvet Lavender", LavenderPrimaryBg, LavenderRoseGold, "theme_chip_velvet_lavender")
+                        )
+                    }
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().testTag("theme_selector_row"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(themeOptions, key = { it.mode }) { option ->
+                            val isSelected = state.settings.themeMode == option.mode
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onSetTheme(option.mode) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag(option.testTag),
+                                leadingIcon = {
+                                    ThemeSwatchDot(
+                                        backgroundColor = option.bgColor,
+                                        accentColor = option.accentColor,
+                                        borderColor = if (isSelected) vezoraColors.goldPrimary else MaterialTheme.colorScheme.outline
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = option.label,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = vezoraColors.goldPrimary.copy(alpha = 0.16f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSelected,
+                                    borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+                                    selectedBorderColor = vezoraColors.goldPrimary,
+                                    selectedBorderWidth = 1.5.dp
+                                )
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -672,3 +729,40 @@ private fun PassphraseDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
+
+private data class ThemeChipOption(
+    val mode: String,
+    val label: String,
+    val bgColor: Color,
+    val accentColor: Color,
+    val testTag: String
+)
+
+@Composable
+private fun ThemeSwatchDot(
+    backgroundColor: Color,
+    accentColor: Color,
+    borderColor: Color
+) {
+    Box(
+        modifier = Modifier.width(20.dp).height(14.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .size(13.dp)
+                .clip(CircleShape)
+                .background(backgroundColor)
+                .border(1.dp, borderColor.copy(alpha = 0.7f), CircleShape)
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(accentColor)
+                .border(1.dp, borderColor.copy(alpha = 0.85f), CircleShape)
+        )
+    }
+}
+

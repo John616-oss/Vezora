@@ -515,6 +515,9 @@ fun TransactionEditorDialog(
 
 @Composable
 fun HeroBalanceBackdrop(modifier: Modifier = Modifier) {
+    val startBg = MaterialTheme.colorScheme.background.copy(alpha = 0.90f)
+    val midSurface = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+    val endCard = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
     Box(modifier = modifier) {
         Image(
             painter = painterResource(id = R.drawable.img_wealth_hero),
@@ -528,11 +531,7 @@ fun HeroBalanceBackdrop(modifier: Modifier = Modifier) {
                 .matchParentSize()
                 .background(
                     Brush.horizontalGradient(
-                        listOf(
-                            Color(0xE6101B32),
-                            Color(0xB317243B),
-                            Color(0x991D2B45)
-                        )
+                        listOf(startBg, midSurface, endCard)
                     )
                 )
         )

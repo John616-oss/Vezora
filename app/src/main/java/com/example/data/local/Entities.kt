@@ -51,6 +51,8 @@ object ThemeModes {
     const val DARK_NAVY = "DARK_NAVY"
     const val LIGHT = "LIGHT"
     const val ROYAL_OBSIDIAN = "ROYAL_OBSIDIAN" // Free Royal Obsidian theme
+    const val PINK_BLOSSOM = "PINK_BLOSSOM"
+    const val VELVET_LAVENDER = "VELVET_LAVENDER"
 }
 
 @Serializable

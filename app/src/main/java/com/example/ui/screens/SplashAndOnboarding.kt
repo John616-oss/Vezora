@@ -30,10 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.strings.AppStrings
-import com.example.ui.theme.GoldPrimary
-import com.example.ui.theme.GoldSecondary
-import com.example.ui.theme.NavyPrimaryBg
-import com.example.ui.theme.NavySecondaryBg
+import com.example.ui.theme.LocalVezoraColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -54,6 +51,10 @@ fun SplashScreen(
         label = "splashAlpha"
     )
 
+    val vezoraColors = LocalVezoraColors.current
+    val bgPrimary = MaterialTheme.colorScheme.background
+    val bgSecondary = MaterialTheme.colorScheme.surface
+
     LaunchedEffect(Unit) {
         visible = true
         delay(1450L)
@@ -64,7 +65,7 @@ fun SplashScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(listOf(NavyPrimaryBg, NavySecondaryBg, NavyPrimaryBg))
+                Brush.verticalGradient(listOf(bgPrimary, bgSecondary, bgPrimary))
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -87,14 +88,14 @@ fun SplashScreen(
             Text(
                 text = "VEZORA",
                 style = MaterialTheme.typography.displayLarge.copy(letterSpacing = 6.sp),
-                color = GoldPrimary,
+                color = vezoraColors.goldPrimary,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = tagline,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color(0xFFAAB5C8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(28.dp))
@@ -103,8 +104,8 @@ fun SplashScreen(
                     .width(140.dp)
                     .height(3.dp)
                     .clip(CircleShape),
-                color = GoldPrimary,
-                trackColor = GoldSecondary.copy(alpha = 0.2f)
+                color = vezoraColors.goldPrimary,
+                trackColor = vezoraColors.goldSecondary.copy(alpha = 0.2f)
             )
         }
     }
@@ -146,6 +147,7 @@ fun OnboardingScreen(
         )
     }
 
+    val vezoraColors = LocalVezoraColors.current
     val pagerState = rememberPagerState(pageCount = { slides.size })
     val scope = rememberCoroutineScope()
 
@@ -168,7 +170,7 @@ fun OnboardingScreen(
                 Text(
                     text = "VEZORA",
                     style = MaterialTheme.typography.titleLarge,
-                    color = GoldPrimary,
+                    color = vezoraColors.goldPrimary,
                     fontWeight = FontWeight.Bold
                 )
                 TextButton(
@@ -207,14 +209,14 @@ fun OnboardingScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = GoldPrimary.copy(alpha = 0.14f),
+                        color = vezoraColors.goldPrimary.copy(alpha = 0.14f),
                         modifier = Modifier.size(64.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = slide.icon,
                                 contentDescription = slide.title,
-                                tint = GoldPrimary,
+                                tint = vezoraColors.goldPrimary,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
@@ -247,7 +249,7 @@ fun OnboardingScreen(
                             .height(8.dp)
                             .width(if (active) 24.dp else 8.dp)
                             .clip(CircleShape)
-                            .background(if (active) GoldPrimary else MaterialTheme.colorScheme.outline)
+                            .background(if (active) vezoraColors.goldPrimary else MaterialTheme.colorScheme.outline)
                     )
                 }
             }
