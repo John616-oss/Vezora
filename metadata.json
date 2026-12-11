@@ -1,0 +1,6 @@
+{
+  "name": "VEZORA",
+  "description": "Offline-first personal finance tracker for Philippine Peso (₱) with budgets, multiple wallets, savings goals, OCR receipt scanner, and AI Money Assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

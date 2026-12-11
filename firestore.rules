@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCloudBackup(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.deviceLabel is string &&
+             data.deviceLabel.size() >= 1 &&
+             data.deviceLabel.size() <= 120 &&
+             data.backupVersion is int &&
+             data.backupVersion >= 1 &&
+             data.backupVersion <= 100 &&
+             data.recordCount is int &&
+             data.recordCount >= 0 &&
+             data.recordCount <= 100000 &&
+             data.checksumSha256 is string &&
+             data.checksumSha256.size() == 64 &&
+             data.ivBase64 is string &&
+             data.ivBase64.size() >= 12 &&
+             data.ivBase64.size() <= 64 &&
+             data.saltBase64 is string &&
+             data.saltBase64.size() >= 16 &&
+             data.saltBase64.size() <= 64 &&
+             data.ciphertextBase64 is string &&
+             data.ciphertextBase64.size() >= 16 &&
+             data.ciphertextBase64.size() <= 900000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/backups/{backupId} {
+      allow get: if isOwner(userId) && isValidId(backupId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(backupId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'deviceLabel', 'backupVersion', 'recordCount',
+                         'checksumSha256', 'ivBase64', 'saltBase64', 'ciphertextBase64',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'deviceLabel', 'backupVersion', 'recordCount',
+                         'checksumSha256', 'ivBase64', 'saltBase64', 'ciphertextBase64',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudBackup(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(backupId) &&
+                       isValidCloudBackup(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'deviceLabel', 'backupVersion', 'recordCount',
+                         'checksumSha256', 'ivBase64', 'saltBase64', 'ciphertextBase64',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(backupId);
+    }
+  }
+}

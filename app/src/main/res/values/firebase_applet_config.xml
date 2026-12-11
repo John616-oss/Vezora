@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-vezora-5b2c2f23-58c3-49f0-9030-1bce1405f8ec</string>
+    <string name="recaptcha_site_key" translatable="false">6Ldg20QuAAAAAIbsqgNI2oFMIjI23fSCxTULal2e</string>
+</resources>

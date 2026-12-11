@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "CloudBackup": {
+      "title": "CloudBackup",
+      "description": "Encrypted offline-first database backup snapshot stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this backup."
+        },
+        "deviceLabel": {
+          "type": "string",
+          "description": "Device model or label that created the backup."
+        },
+        "backupVersion": {
+          "type": "integer",
+          "description": "Schema version of the VEZORA backup payload."
+        },
+        "recordCount": {
+          "type": "integer",
+          "description": "Total number of financial records included."
+        },
+        "checksumSha256": {
+          "type": "string",
+          "description": "SHA-256 integrity digest of the plaintext snapshot."
+        },
+        "ivBase64": {
+          "type": "string",
+          "description": "AES-GCM initialization vector in Base64."
+        },
+        "saltBase64": {
+          "type": "string",
+          "description": "PBKDF2 key derivation salt in Base64."
+        },
+        "ciphertextBase64": {
+          "type": "string",
+          "description": "AES-256-GCM encrypted backup bytes in Base64."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the backup was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the backup was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "deviceLabel",
+        "backupVersion",
+        "recordCount",
+        "checksumSha256",
+        "ivBase64",
+        "saltBase64",
+        "ciphertextBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackup" },
+      "description": "Encrypted backup snapshots owned by the authenticated user."
+    }
+  }
+}
