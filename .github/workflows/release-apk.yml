@@ -1,0 +1,149 @@
+name: VEZORA Android CI & Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag (e.g. v1.0.0)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build, Test & Publish Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Prepare release signing configuration
+        env:
+          SECRET_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$SECRET_KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            echo "$SECRET_KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/upload-keystore.jks"
+            echo "KEYSTORE_PATH=${RUNNER_TEMP}/upload-keystore.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "RELEASE_SIGNED_WITH=production_secret" >> "$GITHUB_ENV"
+          else
+            CI_PASS="vezora-ci-release-key"
+            keytool -genkeypair -v \
+              -keystore "${RUNNER_TEMP}/ci-upload-keystore.jks" \
+              -storepass "$CI_PASS" \
+              -alias upload \
+              -keypass "$CI_PASS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=VEZORA,OU=Mobile,O=VEZORA,C=PH"
+            echo "KEYSTORE_PATH=${RUNNER_TEMP}/ci-upload-keystore.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$CI_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$CI_PASS" >> "$GITHUB_ENV"
+            echo "RELEASE_SIGNED_WITH=ci_ephemeral" >> "$GITHUB_ENV"
+          fi
+
+      - name: Grant execute permission for Gradle wrapper
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest --tests "com.example.VezoraUnitTests" --tests "com.example.ExampleUnitTest"
+
+      - name: Build Debug APK, Release APK & Release AAB
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease
+
+      - name: Collect release artifacts
+        run: |
+          mkdir -p release-artifacts
+          cp app/build/outputs/apk/release/app-release.apk release-artifacts/VEZORA-release.apk
+          cp app/build/outputs/bundle/release/app-release.aab release-artifacts/VEZORA-release.aab
+          cp app/build/outputs/apk/debug/app-debug.apk release-artifacts/VEZORA-debug.apk
+          ls -lh release-artifacts/
+
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vezora-android-builds
+          path: release-artifacts/*
+          retention-days: 30
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ inputs.tag_name }}" ]; then
+            TAG="${{ inputs.tag_name }}"
+          else
+            TAG="v1.0.0"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "VEZORA Personal Finance Tracker (${{ steps.meta.outputs.tag }})"
+          make_latest: true
+          files: |
+            release-artifacts/VEZORA-release.apk
+            release-artifacts/VEZORA-release.aab
+            release-artifacts/VEZORA-debug.apk
+          body: |
+            ## VEZORA – Personal Finance Tracker (₱ PHP)
+            Manage your money, budgets, wallets, savings goals, and bills in a 100% free, offline-first Philippine Peso (₱) finance tracker. *Manage Money. Build Wealth. Live Better.*
+
+            ### Key Features (100% Free)
+            - **Dashboard & Financial Overview:** Track Total Balance, Available Balance, monthly Income vs. Expenses, category spending breakdown, and Net Worth trajectory.
+            - **Transaction Ledger & Categories:** Log income, expenses, and wallet transfers with search, filters, notes, and custom categories.
+            - **Multi-Wallet & Net Worth Tracker:** Manage Cash, GCash, Maya, Bank, and Savings wallets alongside additional assets and liabilities.
+            - **Budgets, Savings Goals & Challenges:** Daily, weekly, or monthly limits with 50%, 80%, and 100% alerts, savings goals, and 52-week or custom challenges.
+            - **Debts, Bills & Subscriptions:** Track money borrowed or lent, upcoming bills, and recurring subscriptions synced to the Financial Calendar.
+            - **Receipt Scanner (OCR):** Scan receipts with CameraX or Photo Picker using on-device OCR.
+            - **AI Money Assistant:** Review spending and budgets with an offline ledger analyst or optional Cloud Gemini AI mode.
+            - **Security, Exports & Backups:** 4–6 digit PIN and biometric unlock, CSV & PDF statements, local AES-256-GCM encrypted backups, and optional encrypted cloud sync via Google Sign-In.
+
+            ### Downloads
+            - `VEZORA-release.apk` — Installable Android APK (signed via `${{ env.RELEASE_SIGNED_WITH }}`)
+            - `VEZORA-release.aab` — Android App Bundle
+            - `VEZORA-debug.apk` — Debug APK
